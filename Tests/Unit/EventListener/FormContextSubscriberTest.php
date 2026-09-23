@@ -6,7 +6,6 @@ namespace MauticPlugin\MauticMultiDomainBundle\Tests\Unit\EventListener;
 
 use Mautic\CoreBundle\Twig\Helper\AssetsHelper;
 use MauticPlugin\MauticMultiDomainBundle\EventListener\FormContextSubscriber;
-use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Asset\Packages;
 use Symfony\Component\HttpFoundation\Request;
@@ -15,30 +14,26 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\RouterInterface;
 
-class FormContextSubscriberTest extends TestCase
+final class FormContextSubscriberTest extends TestCase
 {
     private AssetsHelper $assetsHelper;
-    /**
-     * @var RouterInterface&MockObject
-     */
-    private RouterInterface $router;
     private RequestContext $routerContext;
     private FormContextSubscriber $subscriber;
 
     protected function setUp(): void
     {
         $this->assetsHelper = new AssetsHelper(
-            $this->createMock(Packages::class)
+            $this->createStub(Packages::class)
         );
         $this->assetsHelper->setSiteUrl('https://mautic.example.com');
 
         $this->routerContext = new RequestContext();
         $this->routerContext->setHost('mautic.example.com');
 
-        $this->router = $this->createMock(RouterInterface::class);
-        $this->router->method('getContext')->willReturn($this->routerContext);
+        $router = $this->createMock(RouterInterface::class);
+        $router->method('getContext')->willReturn($this->routerContext);
 
-        $this->subscriber = new FormContextSubscriber($this->assetsHelper, $this->router);
+        $this->subscriber = new FormContextSubscriber($this->assetsHelper, $router);
     }
 
     /**
@@ -52,8 +47,8 @@ class FormContextSubscriberTest extends TestCase
 
         $this->subscriber->onKernelRequest($event);
 
-        self::assertSame($expectedHost, $this->assetsHelper->getBaseUrl());
-        self::assertSame(str_replace(['http://', 'https://'], '', $expectedHost), $this->routerContext->getHost());
+        $this->assertSame($expectedHost, $this->assetsHelper->getBaseUrl());
+        $this->assertSame(str_replace(['http://', 'https://'], '', $expectedHost), $this->routerContext->getHost());
     }
 
     /**
@@ -101,8 +96,8 @@ class FormContextSubscriberTest extends TestCase
 
         $this->subscriber->onKernelRequest($event);
 
-        self::assertSame($initialBaseUrl, $this->assetsHelper->getBaseUrl());
-        self::assertSame($initialHost, $this->routerContext->getHost());
+        $this->assertSame($initialBaseUrl, $this->assetsHelper->getBaseUrl());
+        $this->assertSame($initialHost, $this->routerContext->getHost());
     }
 
     /**
@@ -122,14 +117,14 @@ class FormContextSubscriberTest extends TestCase
     {
         $request = Request::create('http://trk.example.com/form/generate.js');
         $request->attributes->set('_route', 'mautic_form_generateform');
-        $kernel = $this->createMock(HttpKernelInterface::class);
+        $kernel = $this->createStub(HttpKernelInterface::class);
         $event  = new RequestEvent($kernel, $request, HttpKernelInterface::SUB_REQUEST);
 
         $initialBaseUrl = $this->assetsHelper->getBaseUrl();
 
         $this->subscriber->onKernelRequest($event);
 
-        self::assertSame($initialBaseUrl, $this->assetsHelper->getBaseUrl());
+        $this->assertSame($initialBaseUrl, $this->assetsHelper->getBaseUrl());
     }
 
     /**
@@ -145,7 +140,7 @@ class FormContextSubscriberTest extends TestCase
         }
 
         return new RequestEvent(
-            $this->createMock(HttpKernelInterface::class),
+            $this->createStub(HttpKernelInterface::class),
             $request,
             HttpKernelInterface::MAIN_REQUEST
         );

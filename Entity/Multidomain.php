@@ -33,38 +33,32 @@ class Multidomain extends FormEntity
 
     public static function loadValidatorMetadata(ClassMetadata $metadata): void
     {
-        $metadata->addConstraint(new UniqueEntity([
-            'fields' => 'email',
-        ]));
+        $metadata->addConstraint(new UniqueEntity(fields: 'email'));
         $metadata->addPropertyConstraint(
             'email',
             new Assert\NotBlank(
-                [
-                    'message' => 'mautic.multidomain.email.required',
-                ]
+                message: 'mautic.multidomain.email.required'
             )
         );
 
         $metadata->addPropertyConstraint(
             'email',
             new Assert\Email(
-                [
-                    'message' => 'mautic.multidomain.email.invalid',
-                ]
+                message: 'mautic.multidomain.email.invalid'
             )
         );
 
         $metadata->addPropertyConstraint(
             'domain',
             new Assert\NotBlank(
-                ['message' => 'mautic.multidomain.domain.required']
+                message: 'mautic.multidomain.domain.required'
             )
         );
 
         $metadata->addPropertyConstraint(
             'domain',
             new Assert\Url(
-                ['message' => 'mautic.multidomain.domain.invalid']
+                message: 'mautic.multidomain.domain.invalid'
             )
         );
     }

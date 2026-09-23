@@ -12,16 +12,16 @@ use Symfony\Component\Routing\RouterInterface;
 class BuildJsSubscriber implements EventSubscriberInterface
 {
     public function __construct(
-        private AssetsHelper $assetsHelper,
-        private RequestStack $requestStack,
-        private RouterInterface $router,
+        private readonly AssetsHelper $assetsHelper,
+        private readonly RequestStack $requestStack,
+        private readonly RouterInterface $router,
     ) {
     }
 
     /**
      * @return array<string, array<int, array<int, string|int>>>
      */
-    public static function getSubscribedEvents()
+    public static function getSubscribedEvents(): array
     {
         return [
             CoreEvents::BUILD_MAUTIC_JS => [

@@ -18,8 +18,8 @@ class FormContextSubscriber implements EventSubscriberInterface
     private const FORM_ACTION_ROUTE   = 'mautic_form_action';
 
     public function __construct(
-        private AssetsHelper $assetsHelper,
-        private RouterInterface $router,
+        private readonly AssetsHelper $assetsHelper,
+        private readonly RouterInterface $router,
     ) {
     }
 

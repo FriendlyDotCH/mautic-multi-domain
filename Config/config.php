@@ -66,6 +66,7 @@ return [
                     'doctrine.orm.entity_manager',
                     'mautic.multidomain.model.multidomain',
                     'router',
+                    'mautic.multidomain.repository.multidomain',
                 ],
             ],
         ],

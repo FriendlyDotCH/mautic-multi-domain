@@ -23,18 +23,18 @@ use Symfony\Component\Routing\RouterInterface;
 class MultidomianSubscriber implements EventSubscriberInterface
 {
     public function __construct(
-        private RouterInterface $router,
-        private IpLookupHelper $ipHelper,
-        private AuditLogModel $auditLogModel,
-        private TrackableModel $trackableModel,
-        private PageTokenHelper $pageTokenHelper,
-        private AssetTokenHelper $assetTokenHelper,
-        private MultidomainModel $multidomainModel,
-        private RequestStack $requestStack,
+        private readonly RouterInterface $router,
+        private readonly IpLookupHelper $ipHelper,
+        private readonly AuditLogModel $auditLogModel,
+        private readonly TrackableModel $trackableModel,
+        private readonly PageTokenHelper $pageTokenHelper,
+        private readonly AssetTokenHelper $assetTokenHelper,
+        private readonly MultidomainModel $multidomainModel,
+        private readonly RequestStack $requestStack,
     ) {
     }
 
-    public static function getSubscribedEvents()
+    public static function getSubscribedEvents(): array
     {
         return [
             KernelEvents::REQUEST                   => ['onKernelRequest', 0],

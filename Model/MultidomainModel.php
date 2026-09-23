@@ -66,19 +66,12 @@ class MultidomainModel extends FormModel
      * $this->leadFieldModel = $leadFieldModel;
      * $this->contactTracker = $contactTracker;
      * }*/
-
-    /**
-     * @return string
-     */
-    public function getActionRouteBase()
+    public function getActionRouteBase(): string
     {
         return 'multidomain';
     }
 
-    /**
-     * @return string
-     */
-    public function getPermissionBase()
+    public function getPermissionBase(): string
     {
         return 'multidomain:items';
     }
@@ -103,10 +96,7 @@ class MultidomainModel extends FormModel
         return $formFactory->create(MultidomainType::class, $entity, $options);
     }
 
-    /**
-     * @return \MauticPlugin\MauticMultiDomainBundle\Entity\MultidomainRepository
-     */
-    public function getRepository()
+    public function getRepository(): \MauticPlugin\MauticMultiDomainBundle\Entity\MultidomainRepository
     {
         return $this->em->getRepository(Multidomain::class);
     }
@@ -148,10 +138,8 @@ class MultidomainModel extends FormModel
 
     /**
      * Get whether the color is light or dark.
-     *
-     * @return bool
      */
-    public static function isLightColor(string $hex, int $level = 200)
+    public static function isLightColor(string $hex, int $level = 200): bool
     {
         $hex = str_replace('#', '', $hex);
         $r   = hexdec(substr($hex, 0, 2));
@@ -190,7 +178,7 @@ class MultidomainModel extends FormModel
         }
 
         if ($this->dispatcher->hasListeners($name)) {
-            if (empty($event)) {
+            if (!$event instanceof Event) {
                 $event = new MultidomainEvent($entity, $isNew);
                 $event->setEntityManager($this->em);
             }

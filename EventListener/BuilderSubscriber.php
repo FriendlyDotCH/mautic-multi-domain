@@ -23,21 +23,22 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 class BuilderSubscriber implements EventSubscriberInterface
 {
     public function __construct(
-        private CoreParametersHelper $coreParametersHelper,
-        private EmailModel $emailModel,
-        private TrackableModel $pageTrackableModel,
-        private RedirectModel $pageRedirectModel,
-        private TranslatorInterface $translator,
-        private EntityManager $entityManager,
-        private MultidomainModel $multidomainModel,
-        private RouterInterface $router,
+        private readonly CoreParametersHelper $coreParametersHelper,
+        private readonly EmailModel $emailModel,
+        private readonly TrackableModel $pageTrackableModel,
+        private readonly RedirectModel $pageRedirectModel,
+        private readonly TranslatorInterface $translator,
+        private readonly EntityManager $entityManager,
+        private readonly MultidomainModel $multidomainModel,
+        private readonly RouterInterface $router,
+        private readonly \MauticPlugin\MauticMultiDomainBundle\Entity\MultidomainRepository $multidomainRepository,
     ) {
     }
 
     /**
      * @return array<string, array<int, array<int, string|int>>>
      */
-    public static function getSubscribedEvents()
+    public static function getSubscribedEvents(): array
     {
         return [
             EmailEvents::EMAIL_ON_SEND  => [
@@ -91,7 +92,7 @@ class BuilderSubscriber implements EventSubscriberInterface
 
         if ($senderEmail) {
             // Get the Domain from the MultiDomain Configuration by email.
-            $multiDomain = $this->multidomainModel->getRepository()->findOneBy(['email' => $senderEmail]);
+            $multiDomain = $this->multidomainRepository->findOneBy(['email' => $senderEmail]);
 
             if ($multiDomain) {
                 $senderDomain = $multiDomain->getDomain();
@@ -229,6 +230,6 @@ class BuilderSubscriber implements EventSubscriberInterface
         $referenceType = ($absolute) ? UrlGeneratorInterface::ABSOLUTE_URL : UrlGeneratorInterface::ABSOLUTE_PATH;
         $url           = $this->router->generate($route, $routeParams, $referenceType);
 
-        return $url.((!empty($clickthrough)) ? '?ct='.ClickthroughHelper::encodeArrayForUrl($clickthrough) : '');
+        return $url.(([] !== $clickthrough) ? '?ct='.ClickthroughHelper::encodeArrayForUrl($clickthrough) : '');
     }
 }
