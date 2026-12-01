@@ -4,7 +4,7 @@ return [
     'name'        => 'Friendly Multi Domain',
     'description' => 'User can add multiple tracking domains for emails.',
     'author'      => 'Abdullah Kiser / Friendly Automate',
-    'version'     => '7.0.6',
+    'version'     => '7.0.7',
     'routes'      => [
         'main' => [
             'mautic_multidomain_index' => [
