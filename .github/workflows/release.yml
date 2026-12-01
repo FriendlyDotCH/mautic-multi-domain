@@ -1,0 +1,60 @@
+name: Release from develop
+
+# Run by hand: Actions > "Release from develop" > Run workflow.
+# Zips the code on develop and publishes it as the latest GitHub release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release (for example 7.0.2); the tag becomes v7.0.2"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      BUNDLE: MauticMultiDomainBundle
+
+    steps:
+      - name: Check out develop
+        uses: actions/checkout@v4
+        with:
+          ref: develop
+          fetch-depth: 0
+
+      - name: Check version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          VERSION="${INPUT_VERSION#v}"
+          TAG="v$VERSION"
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            echo "::error::Tag $TAG already exists."
+            exit 1
+          fi
+
+          CONFIG_VERSION=$(sed -nE "s/^[[:space:]]*'version'[[:space:]]*=>[[:space:]]*'([^']+)'.*/\1/p" Config/config.php | head -n1)
+          if [ "$CONFIG_VERSION" != "$VERSION" ]; then
+            echo "::warning::Config/config.php says '$CONFIG_VERSION', the release is '$VERSION'."
+          fi
+
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: Zip the code
+        # One folder named like the bundle, ready to unzip into Mautic's plugins/ folder.
+        run: git archive --format=zip --prefix="$BUNDLE/" -o "$BUNDLE-$VERSION.zip" HEAD
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" "$BUNDLE-$VERSION.zip" \
+            --target "$(git rev-parse HEAD)" \
+            --title "$TAG" \
+            --generate-notes \
+            --latest
