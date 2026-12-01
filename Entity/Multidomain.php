@@ -17,6 +17,11 @@ use Symfony\Component\Validator\Mapping\ClassMetadata;
 class Multidomain extends FormEntity
 {
     /**
+     * Read by Mautic's standard view page, for the export permission of users who are not admins.
+     */
+    public const ENTITY_NAME = 'multidomain';
+
+    /**
      * @var int
      */
     private $id;
