@@ -3,32 +3,24 @@
 namespace MauticPlugin\MauticMultiDomainBundle\Controller;
 
 use Mautic\CoreBundle\Controller\AbstractStandardFormController;
-use Mautic\CoreBundle\Form\Type\DateRangeType;
-use MauticPlugin\MauticSpintaxBundle\Model\EmailVariation;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
-use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Class MultidomainController.
  */
 class MultidomainController extends AbstractStandardFormController
 {
-    /**
-     * @return string
-     */
-    protected function getControllerBase()
-    {
-        return 'MauticMultiDomainBundle:Multidomain';
-    }
-
-    /**
-     * @return string
-     */
-    protected function getModelName()
+    protected function getModelName(): string
     {
         return 'multidomain';
+    }
+
+    protected function getTemplateBase()
+    {
+        return '@MauticMultiDomain/Multidomain';
     }
 
     /**
@@ -41,12 +33,10 @@ class MultidomainController extends AbstractStandardFormController
 
     /**
      * @param int $page
-     *
-     * @return JsonResponse|RedirectResponse|Response
      */
-    public function indexAction($page = 1)
+    public function indexAction(Request $request, $page = 1): Response
     {
-        return parent::indexStandard($page);
+        return parent::indexStandard($request, $page);
     }
 
     /**
@@ -54,9 +44,9 @@ class MultidomainController extends AbstractStandardFormController
      *
      * @return JsonResponse|Response
      */
-    public function newAction()
+    public function newAction(Request $request)
     {
-        return parent::newStandard();
+        return parent::newStandard($request);
     }
 
     /**
@@ -67,21 +57,21 @@ class MultidomainController extends AbstractStandardFormController
      *
      * @return JsonResponse|Response
      */
-    public function editAction($objectId, $ignorePost = false)
+    public function editAction(Request $request, $objectId, $ignorePost = false)
     {
-        return parent::editStandard($objectId, $ignorePost);
-    }    
+        return parent::editStandard($request, $objectId, $ignorePost);
+    }
 
     /**
      * Displays details on a spintax.
      *
-     * @param $objectId
+     * @param int $objectId
      *
-     * @return array|JsonResponse|RedirectResponse|Response
+     * @return array<string, mixed>|JsonResponse|RedirectResponse|Response
      */
-    public function viewAction($objectId)
+    public function viewAction(Request $request, $objectId)
     {
-        return parent::viewStandard($objectId, 'maultidomain', 'plugin.maultidomain');
+        return parent::viewStandard($request, $objectId, 'maultidomain', 'plugin.maultidomain');
     }
 
     /**
@@ -91,9 +81,9 @@ class MultidomainController extends AbstractStandardFormController
      *
      * @return JsonResponse|RedirectResponse|Response
      */
-    public function cloneAction($objectId)
+    public function cloneAction(Request $request, $objectId)
     {
-        return parent::cloneStandard($objectId);
+        return parent::cloneStandard($request, $objectId);
     }
 
     /**
@@ -103,9 +93,9 @@ class MultidomainController extends AbstractStandardFormController
      *
      * @return JsonResponse|RedirectResponse
      */
-    public function deleteAction($objectId)
+    public function deleteAction(Request $request, $objectId)
     {
-        return parent::deleteStandard($objectId);
+        return parent::deleteStandard($request, $objectId);
     }
 
     /**
@@ -113,10 +103,8 @@ class MultidomainController extends AbstractStandardFormController
      *
      * @return JsonResponse|RedirectResponse
      */
-    public function batchDeleteAction()
+    public function batchDeleteAction(Request $request)
     {
-        return parent::batchDeleteStandard();
+        return parent::batchDeleteStandard($request);
     }
-
-    
 }

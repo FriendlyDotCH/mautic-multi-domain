@@ -4,28 +4,29 @@ namespace MauticPlugin\MauticMultiDomainBundle\Entity;
 
 use Doctrine\ORM\Mapping as ORM;
 use Mautic\ApiBundle\Serializer\Driver\ApiMetadataDriver;
-use Symfony\Component\Validator\Constraints as Assert;
-use Symfony\Component\Validator\Mapping\ClassMetadata;
-use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
-use Mautic\CategoryBundle\Entity\Category;
 use Mautic\CoreBundle\Doctrine\Mapping\ClassMetadataBuilder;
 use Mautic\CoreBundle\Entity\FormEntity;
-use Mautic\FormBundle\Entity\Form;
+use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
+use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Mapping\ClassMetadata;
 
 /**
  * This class processes payment requests from Webpayment
- * Class Multidomain
- * @package MauticPlugin\MauticMultiDomainBundle\Entity
+ * Class Multidomain.
  */
 class Multidomain extends FormEntity
 {
+    /**
+     * Read by Mautic's standard view page, for the export permission of users who are not admins.
+     */
+    public const ENTITY_NAME = 'multidomain';
+
     /**
      * @var int
      */
     private $id;
 
     /**
-     * 
      * @var string
      */
     private $email;
@@ -35,49 +36,39 @@ class Multidomain extends FormEntity
      */
     private $domain;
 
-    public static function loadValidatorMetadata(ClassMetadata $metadata)
+    public static function loadValidatorMetadata(ClassMetadata $metadata): void
     {
-
-        $metadata->addConstraint(new UniqueEntity([
-            'fields' => 'email',
-        ]));
+        $metadata->addConstraint(new UniqueEntity(fields: 'email'));
         $metadata->addPropertyConstraint(
             'email',
             new Assert\NotBlank(
-                [
-                    'message' => 'mautic.multidomain.email.required',
-                ]
+                message: 'mautic.multidomain.email.required'
             )
         );
 
         $metadata->addPropertyConstraint(
             'email',
             new Assert\Email(
-                [
-                    'message' => 'mautic.multidomain.email.invalid',
-                ]
+                message: 'mautic.multidomain.email.invalid'
             )
         );
 
         $metadata->addPropertyConstraint(
             'domain',
             new Assert\NotBlank(
-                ['message' => 'mautic.multidomain.domain.required']
+                message: 'mautic.multidomain.domain.required'
             )
         );
 
         $metadata->addPropertyConstraint(
             'domain',
             new Assert\Url(
-                ['message' => 'mautic.multidomain.domain.invalid']
+                message: 'mautic.multidomain.domain.invalid'
             )
         );
     }
 
-    /**
-     * @param ORM\ClassMetadata $metadata
-     */
-    public static function loadMetadata (ORM\ClassMetadata $metadata)
+    public static function loadMetadata(ORM\ClassMetadata $metadata): void
     {
         $builder = new ClassMetadataBuilder($metadata);
 
@@ -86,7 +77,7 @@ class Multidomain extends FormEntity
 
         // Helper functions
         $builder->addId();
-        
+
         $builder->createField('email', 'string')
             ->columnName('email')
             ->build();
@@ -94,15 +85,12 @@ class Multidomain extends FormEntity
         $builder->createField('domain', 'text')
             ->columnName('domain')
             ->build();
- 
     }
 
     /**
      * Prepares the metadata for API usage.
-     *
-     * @param $metadata
      */
-    public static function loadApiMetadata(ApiMetadataDriver $metadata)
+    public static function loadApiMetadata(ApiMetadataDriver $metadata): void
     {
         $metadata->setGroupPrefix('multidomain')
             ->addListProperties(
@@ -128,9 +116,11 @@ class Multidomain extends FormEntity
         return $this->email;
     }
 
-    public function setEmail(string $email): Multidomain
+    public function setEmail(string $email): self
     {
+        $this->isChanged('email', $email);
         $this->email = $email;
+
         return $this;
     }
 
@@ -139,27 +129,29 @@ class Multidomain extends FormEntity
         return $this->domain;
     }
 
-    public function setDomain(string $text): Multidomain
+    public function setDomain(string $text): self
     {
+        $this->isChanged('domain', $text);
         $this->domain = $text;
+
         return $this;
     }
 
     /**
-     * Get Fake name to be compatable with getName of commonEntity. 
+     * Get Fake name to be compatable with getName of commonEntity.
      */
-    public function getName()
+    public function getName(): ?string
     {
         return $this->email;
     }
 
     /**
-     * Set Fake name to be compatable with getName of commonEntity. 
-     * 
+     * Set Fake name to be compatable with getName of commonEntity.
      */
-    public function setName(string $email): Multidomain
+    public function setName(string $email): self
     {
-        $this->email = $email;
+        $this->setEmail($email);
+
         return $this;
     }
 }

@@ -1,123 +1,75 @@
 <?php
 
-/*
- * @copyright   2016 Mautic, Inc. All rights reserved
- * @author      Mautic, Inc
- *
- * @link        https://mautic.org
- *
- * @license     GNU/GPLv3 http://www.gnu.org/licenses/gpl-3.0.html
- */
-
 namespace MauticPlugin\MauticMultiDomainBundle\Model;
 
-use Doctrine\DBAL\Query\QueryBuilder;
-use Doctrine\ORM\EntityManager;
-use Mautic\CoreBundle\Event\TokenReplacementEvent;
-use Mautic\CoreBundle\Helper\Chart\ChartQuery;
-use Mautic\CoreBundle\Helper\Chart\LineChart;
-use Mautic\CoreBundle\Helper\TemplatingHelper;
+use Doctrine\ORM\EntityManagerInterface;
+use Mautic\CoreBundle\Helper\CoreParametersHelper;
+use Mautic\CoreBundle\Helper\UserHelper;
 use Mautic\CoreBundle\Model\FormModel;
-use Mautic\LeadBundle\Entity\Lead;
+use Mautic\CoreBundle\Security\Permissions\CorePermissions;
+use Mautic\CoreBundle\Translation\Translator;
 use Mautic\LeadBundle\Model\FieldModel;
 use Mautic\LeadBundle\Tracker\ContactTracker;
 use Mautic\PageBundle\Model\TrackableModel;
 use MauticPlugin\MauticMultiDomainBundle\Entity\Multidomain;
 use MauticPlugin\MauticMultiDomainBundle\Event\MultidomainEvent;
 use MauticPlugin\MauticMultiDomainBundle\Form\Type\MultidomainType;
-use Symfony\Component\EventDispatcher\ContainerAwareEventDispatcher;
-use Symfony\Component\EventDispatcher\Event;
+use MauticPlugin\MauticMultiDomainBundle\MultiDomainEvents;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
-use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
-use Symfony\Component\DependencyInjection\ContainerBuilder;
-use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Contracts\EventDispatcher\Event;
 
+/**
+ * @extends FormModel<Multidomain>
+ */
 class MultidomainModel extends FormModel
 {
-    /**
-     * @var ContainerAwareEventDispatcher
-     */
-    protected $dispatcher;
-
-    /**
-     * @var \Mautic\FormBundle\Model\FormModel
-     */
-    protected $formModel;
-
-    /**
-     * @var TrackableModel
-     */
-    protected $trackableModel;
-
-    /**
-     * @var TemplatingHelper
-     */
-    protected $templating;
-
-    /**
-     * @var FieldModel
-     */
-    protected $leadFieldModel;
-
-    /**
-     * @var ContactTracker
-     */
-    protected $contactTracker;
-
-    /**
-     * 
-     * @var EntityManager $entityManager
-     */
-    private static $entityManager;
-    /**
-     * MultidomainModel constructor.
-     */
     public function __construct(
-        \Mautic\FormBundle\Model\FormModel $formModel,
-        TrackableModel $trackableModel,
-        TemplatingHelper $templating,
+        EntityManagerInterface $em,
+        CorePermissions $security,
         EventDispatcherInterface $dispatcher,
-        FieldModel $leadFieldModel,
-        ContactTracker $contactTracker,
-        EntityManager $entityManager
+        UrlGeneratorInterface $router,
+        Translator $translator,
+        UserHelper $userHelper,
+        LoggerInterface $logger,
+        CoreParametersHelper $coreParametersHelper,
+        protected \Mautic\FormBundle\Model\FormModel $formModel,
+        protected TrackableModel $trackableModel,
+        protected FieldModel $leadFieldModel,
+        protected ContactTracker $contactTracker,
     ) {
-        $this->formModel      = $formModel;
-        $this->trackableModel = $trackableModel;
-        $this->templating     = $templating;
-        $this->dispatcher     = $dispatcher;
-        $this->leadFieldModel = $leadFieldModel;
-        $this->contactTracker = $contactTracker;
-        static::$entityManager = $entityManager;
+        parent::__construct(
+            $em,
+            $security,
+            $dispatcher,
+            $router,
+            $translator,
+            $userHelper,
+            $logger,
+            $coreParametersHelper
+        );
     }
 
-    /**
-     * @return string
-     */
-    public function getActionRouteBase()
+    public function getActionRouteBase(): string
     {
         return 'multidomain';
     }
 
-    /**
-     * @return string
-     */
-    public function getPermissionBase()
+    public function getPermissionBase(): string
     {
         return 'multidomain:items';
     }
 
     /**
-     * {@inheritdoc}
-     *
      * @param object                              $entity
      * @param \Symfony\Component\Form\FormFactory $formFactory
-     * @param null                                $action
-     * @param array                               $options
+     * @param array<string, mixed>                $options
      *
-     * @throws NotFoundHttpException
+     * @throws MethodNotAllowedHttpException
      */
-    public function createForm($entity, $formFactory, $action = null, $options = [])
+    public function createForm($entity, $formFactory, $action = null, $options = []): \Symfony\Component\Form\FormInterface
     {
         if (!$entity instanceof Multidomain) {
             throw new MethodNotAllowedHttpException(['Multidomain']);
@@ -130,24 +82,15 @@ class MultidomainModel extends FormModel
         return $formFactory->create(MultidomainType::class, $entity, $options);
     }
 
-    /**
-     * {@inheritdoc}
-     *
-     * @return \MauticPlugin\MauticMultiDomainBundle\Entity\MultidomainRepository
-     */
-    public function getRepository()
+    public function getRepository(): \MauticPlugin\MauticMultiDomainBundle\Entity\MultidomainRepository
     {
         return $this->em->getRepository(Multidomain::class);
     }
 
     /**
-     * {@inheritdoc}
-     *
-     * @param null $id
-     *
      * @return Multidomain
      */
-    public function getEntity($id = null)
+    public function getEntity($id = null): ?object
     {
         if (null === $id) {
             return new Multidomain();
@@ -157,38 +100,32 @@ class MultidomainModel extends FormModel
     }
 
     /**
-     * {@inheritdoc}
-     *
-     * @param Multidomain      $entity
-     * @param bool|false $unlock
+     * @param Multidomain $entity
+     * @param bool|false  $unlock
      */
-    public function saveEntity($entity, $unlock = true)
+    public function saveEntity($entity, $unlock = true): void
     {
         parent::saveEntity($entity, $unlock);
         $this->getRepository()->saveEntity($entity);
     }
 
-    public function generateMessageId(Multidomain $multidomain) {
-        $url = $multidomain->getDomain();
+    public function generateMessageId(Multidomain $multidomain): string
+    {
+        $url   = $multidomain->getDomain();
         $parts = parse_url($url);
         if (!isset($parts['host'])) {
-            throw new \Exception("InvalidDomainError");
+            throw new \Exception('InvalidDomainError');
         }
 
-        $messageIdSuffix = '@' . $parts['host'];
+        $messageIdSuffix = '@'.$parts['host'];
+
         return bin2hex(random_bytes(16)).$messageIdSuffix;
     }
 
-    
     /**
      * Get whether the color is light or dark.
-     *
-     * @param $hex
-     * @param $level
-     *
-     * @return bool
      */
-    public static function isLightColor($hex, $level = 200)
+    public static function isLightColor(string $hex, int $level = 200): bool
     {
         $hex = str_replace('#', '', $hex);
         $r   = hexdec(substr($hex, 0, 2));
@@ -201,13 +138,9 @@ class MultidomainModel extends FormModel
     }
 
     /**
-     * {@inheritdoc}
-     *
-     * @return bool|MultidomainEvent|void
-     *
-     * @throws \Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException
+     * @throws MethodNotAllowedHttpException
      */
-    protected function dispatchEvent($action, &$entity, $isNew = false, Event $event = null)
+    protected function dispatchEvent($action, &$entity, $isNew = false, ?Event $event = null): ?Event
     {
         if (!$entity instanceof Multidomain) {
             throw new MethodNotAllowedHttpException(['Multidomain']);
@@ -215,39 +148,42 @@ class MultidomainModel extends FormModel
 
         switch ($action) {
             case 'pre_save':
-                $name = 'mautic.multidomain_pre_save';
+                $name = MultiDomainEvents::PRE_SAVE;
                 break;
             case 'post_save':
-                $name = 'mautic.multidomain_post_save';
+                $name = MultiDomainEvents::POST_SAVE;
                 break;
             case 'pre_delete':
-                $name = 'mautic.multidomain_pre_delete';
+                $name = MultiDomainEvents::PRE_DELETE;
                 break;
             case 'post_delete':
-                $name = 'mautic.multidomain_post_delete';
+                $name = MultiDomainEvents::POST_DELETE;
                 break;
             default:
                 return null;
         }
 
         if ($this->dispatcher->hasListeners($name)) {
-            if (empty($event)) {
+            if (!$event instanceof Event) {
                 $event = new MultidomainEvent($entity, $isNew);
                 $event->setEntityManager($this->em);
             }
 
-            $this->dispatcher->dispatch($name, $event);
+            $this->dispatcher->dispatch($event, $name);
 
             return $event;
-        } else {
-            return null;
         }
+
+        return null;
     }
 
-    // Get path of the config.php file.
-    public function getConfiArray()
+    /**
+     * Get the content of the config.php file.
+     *
+     * @return array<string, mixed>
+     */
+    public function getConfiArray(): array
     {
         return include dirname(__DIR__).'/Config/config.php';
     }
-
 }

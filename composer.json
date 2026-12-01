@@ -4,9 +4,13 @@
   "type": "mautic-plugin",
   "license": "MIT",
   "require": {
-    "mautic/core-lib": "^4.0"
+    "php": ">=8.2.0 <8.6",
+    "mautic/core-lib": "^7.0"
   },
   "extra": {
-    "install-directory-name": "MauticMultiDomainBundle"
+    "install-directory-name": "MauticMultiDomainBundle",
+    "branch-alias": {
+      "dev-dev_mautic5": "5.x-dev"
+    }
   }
 }

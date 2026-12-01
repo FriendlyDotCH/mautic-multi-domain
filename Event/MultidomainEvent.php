@@ -1,14 +1,5 @@
 <?php
 
-/*
- * @copyright   2016 Mautic, Inc. All rights reserved
- * @author      Mautic, Inc
- *
- * @link        https://mautic.org
- *
- * @license     GNU/GPLv3 http://www.gnu.org/licenses/gpl-3.0.html
- */
-
 namespace MauticPlugin\MauticMultiDomainBundle\Event;
 
 use Mautic\CoreBundle\Event\CommonEvent;
@@ -31,17 +22,19 @@ class MultidomainEvent extends CommonEvent
     /**
      * Returns the Multidomain entity.
      *
-     * @return MultidomainEvent
+     * @return Multidomain
      */
     public function getMultidomain()
     {
+        \assert($this->entity instanceof Multidomain);
+
         return $this->entity;
     }
 
     /**
      * Sets the Multidomain entity.
      */
-    public function setMultidomain(Multidomain $multidomain)
+    public function setMultidomain(Multidomain $multidomain): void
     {
         $this->entity = $multidomain;
     }

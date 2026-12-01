@@ -1,110 +1,52 @@
 <?php
 
-/*
- * @copyright   2014 Mautic Contributors. All rights reserved
- * @author      Mautic
- *
- * @link        http://mautic.org
- *
- * @license     GNU/GPLv3 http://www.gnu.org/licenses/gpl-3.0.html
- */
-
 namespace MauticPlugin\MauticMultiDomainBundle\EventListener;
 
 use Doctrine\ORM\EntityManager;
-use Mautic\CoreBundle\Form\Type\SlotButtonType;
-use Mautic\CoreBundle\Form\Type\SlotCodeModeType;
-use Mautic\CoreBundle\Form\Type\SlotDynamicContentType;
-use Mautic\CoreBundle\Form\Type\SlotImageCaptionType;
-use Mautic\CoreBundle\Form\Type\SlotImageCardType;
-use Mautic\CoreBundle\Form\Type\SlotSeparatorType;
-use Mautic\CoreBundle\Form\Type\SlotSocialFollowType;
-use Mautic\CoreBundle\Form\Type\SlotTextType;
 use Mautic\CoreBundle\Helper\CoreParametersHelper;
 use Mautic\CoreBundle\Helper\EmojiHelper;
 use Mautic\EmailBundle\EmailEvents;
 use Mautic\EmailBundle\Entity\Email;
-use Mautic\EmailBundle\Event\EmailBuilderEvent;
 use Mautic\EmailBundle\Event\EmailSendEvent;
 use Mautic\EmailBundle\Model\EmailModel;
 use Mautic\PageBundle\Entity\Redirect;
 use Mautic\PageBundle\Entity\Trackable;
 use Mautic\PageBundle\Model\RedirectModel;
 use Mautic\PageBundle\Model\TrackableModel;
-use Symfony\Component\EventDispatcher\EventSubscriberInterface;
-use Symfony\Component\Translation\TranslatorInterface;
 use MauticPlugin\MauticMultiDomainBundle\Model\MultidomainModel;
-use Symfony\Component\Routing\RouterInterface;
+use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Component\Routing\RouterInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 class BuilderSubscriber implements EventSubscriberInterface
 {
     /**
-     * @var CoreParametersHelper
+     * Mautic's own host, scheme and ports, read from the router before the first email changes them.
+     *
+     * @var array{host: string, scheme: string, httpPort: int, httpsPort: int}|null
      */
-    private $coreParametersHelper;
-
-    /**
-     * @var EmailModel
-     */
-    private $emailModel;
-
-    /**
-     * @var TrackableModel
-     */
-    private $pageTrackableModel;
-
-    /**
-     * @var RedirectModel
-     */
-    private $pageRedirectModel;
-
-    /**
-     * @var TranslatorInterface
-     */
-    private $translator;
-
-    /**
-     * @var EntityManager
-     */
-    private $entityManager;
-
-    /**
-     * @var MultidomainModel
-     */
-    private $multidomainModel;
-
-    /**
-     * @var RouterInterface
-     */
-    private $router;
+    private ?array $defaultContext = null;
 
     public function __construct(
-        CoreParametersHelper $coreParametersHelper,
-        EmailModel $emailModel,
-        TrackableModel $trackableModel,
-        RedirectModel $redirectModel,
-        TranslatorInterface $translator,
-        EntityManager $entityManager,
-        MultidomainModel $multidomainModel,
-        RouterInterface $router
+        private readonly CoreParametersHelper $coreParametersHelper,
+        private readonly EmailModel $emailModel,
+        private readonly TrackableModel $pageTrackableModel,
+        private readonly RedirectModel $pageRedirectModel,
+        private readonly TranslatorInterface $translator,
+        private readonly EntityManager $entityManager,
+        private readonly MultidomainModel $multidomainModel,
+        private readonly RouterInterface $router,
+        private readonly \MauticPlugin\MauticMultiDomainBundle\Entity\MultidomainRepository $multidomainRepository,
     ) {
-        $this->coreParametersHelper = $coreParametersHelper;
-        $this->emailModel           = $emailModel;
-        $this->pageTrackableModel   = $trackableModel;
-        $this->pageRedirectModel    = $redirectModel;
-        $this->translator           = $translator;
-        $this->entityManager        = $entityManager;
-        $this->multidomainModel     = $multidomainModel;
-        $this->router               = $router;
     }
 
     /**
-     * @return array
+     * @return array<string, array<int, array<int, string|int>>>
      */
-    public static function getSubscribedEvents()
+    public static function getSubscribedEvents(): array
     {
-        return [           
+        return [
             EmailEvents::EMAIL_ON_SEND  => [
                 ['onEmailGenerate', 0],
                 // Ensure this is done last in order to catch all tokenized URLs
@@ -118,15 +60,17 @@ class BuilderSubscriber implements EventSubscriberInterface
         ];
     }
 
-    public function onEmailGenerate(EmailSendEvent $event)
-    {        
-        $idHash = $event->getIdHash();
-        $lead   = $event->getLead();
-        $email  = $event->getEmail();
-        $senderEmail = null;
+    public function onEmailGenerate(EmailSendEvent $event): void
+    {
+        $idHash       = $event->getIdHash();
+        $lead         = $event->getLead();
+        $email        = $event->getEmail();
+        $senderEmail  = null;
         $senderDomain = null;
 
-        if(!$email instanceof  Email){
+        if (!$email instanceof Email) {
+            $this->useDomain(null);
+
             return;
         }
 
@@ -134,57 +78,59 @@ class BuilderSubscriber implements EventSubscriberInterface
             // Generate a bogus idHash to prevent errors for routes that may include it
             $idHash = uniqid();
         }
-        
+
         $unsubscribeText = $this->coreParametersHelper->get('unsubscribe_text');
-        $webviewText = $this->coreParametersHelper->get('webview_text');
-        
+        $webviewText     = $this->coreParametersHelper->get('webview_text');
+
         // Check if the Mailer is Owner is set, if not then search the sender email from Email channels From address
         // And finally if nothing is set, use the mailer from email if it is not blank.
-        $senderEmail         = $this->coreParametersHelper->get("mailer_from_email");
+        $senderEmail         = $this->coreParametersHelper->get('mailer_from_email');
         $mailerIsOwnerGlobal = $this->coreParametersHelper->get('mailer_is_owner');
         $mailerIsOwner       = $email->getUseOwnerAsMailer();
 
-        if(($mailerIsOwnerGlobal || $mailerIsOwner) && $lead['id']){
+        if (($mailerIsOwnerGlobal || $mailerIsOwner) && $lead['id']) {
             $ownerEmail      = $event->getTokens()['{ownerfield=email}'] ?? null;
             if (!empty($ownerEmail)) {
                 $senderEmail = $ownerEmail;
             }
         }
-        if(empty($ownerEmail) && $email && $email->getFromAddress()){
+        if (empty($ownerEmail) && $email->getFromAddress()) {
             $senderEmail = $email->getFromAddress();
         }
 
-        if($senderEmail){
+        if ($senderEmail) {
             // Get the Domain from the MultiDomain Configuration by email.
-            $multiDomain = $this->multidomainModel->getRepository()->findOneBy(['email' => $senderEmail]);
-            if($multiDomain){
+            $multiDomain = $this->multidomainRepository->findOneBy(['email' => $senderEmail]);
+
+            if ($multiDomain) {
                 $senderDomain = $multiDomain->getDomain();
-                $messageId = $this->multidomainModel->generateMessageId($multiDomain);
+                $messageId    = $this->multidomainModel->generateMessageId($multiDomain);
                 $event->addTextHeader('Message-ID', $messageId);
             }
-
         }
-        
+
+        // Every email starts from Mautic's own domain, so a domain never carries over to the next email.
+        $this->useDomain($senderDomain);
+
         if (!$unsubscribeText) {
             $unsubscribeText = $this->translator->trans('mautic.email.unsubscribe.text', ['%link%' => '|URL|']);
         }
-        $unsubscribeText = str_replace('|URL|', $this->buildUrl('mautic_email_unsubscribe', ['idHash' => $idHash], true, [], [], $senderDomain), $unsubscribeText);
+        $unsubscribeText = str_replace('|URL|', $this->buildUrl('mautic_email_unsubscribe', ['idHash' => $idHash]), $unsubscribeText);
         $event->addToken('{unsubscribe_text}', EmojiHelper::toHtml($unsubscribeText));
 
-        $event->addToken('{unsubscribe_url}', $this->buildUrl('mautic_email_unsubscribe', ['idHash' => $idHash], true, [], [], $senderDomain));
+        $event->addToken('{unsubscribe_url}', $this->buildUrl('mautic_email_unsubscribe', ['idHash' => $idHash]));
 
-        
         if (!$webviewText) {
             $webviewText = $this->translator->trans('mautic.email.webview.text', ['%link%' => '|URL|']);
         }
-        $webviewText = str_replace('|URL|', $this->buildUrl('mautic_email_webview', ['idHash' => $idHash], true, [], [], $senderDomain), $webviewText);
+        $webviewText = str_replace('|URL|', $this->buildUrl('mautic_email_webview', ['idHash' => $idHash]), $webviewText);
         $event->addToken('{webview_text}', EmojiHelper::toHtml($webviewText));
 
         // Show public email preview if the lead is not known to prevent 404
-        if (empty($lead['id']) && $email) {
-            $event->addToken('{webview_url}', $this->buildUrl('mautic_email_preview', ['objectId' => $email->getId()], true, [], [], $senderDomain));
+        if (empty($lead['id'])) {
+            $event->addToken('{webview_url}', $this->buildUrl('mautic_email_preview', ['objectId' => $email->getId()]));
         } else {
-            $event->addToken('{webview_url}', $this->buildUrl('mautic_email_webview', ['idHash' => $idHash], true, [], [], $senderDomain));
+            $event->addToken('{webview_url}', $this->buildUrl('mautic_email_webview', ['idHash' => $idHash]));
         }
 
         $signatureText = $this->coreParametersHelper->get('default_signature_text');
@@ -194,10 +140,7 @@ class BuilderSubscriber implements EventSubscriberInterface
         $event->addToken('{subject}', EmojiHelper::toHtml($event->getSubject()));
     }
 
-    /**
-     * @return array
-     */
-    public function convertUrlsToTokens(EmailSendEvent $event)
+    public function convertUrlsToTokens(EmailSendEvent $event): void
     {
         if ($event->isInternalSend() || $this->coreParametersHelper->get('disable_trackable_urls')) {
             // Don't convert urls
@@ -214,10 +157,6 @@ class BuilderSubscriber implements EventSubscriberInterface
         $clickthrough = $event->generateClickthrough();
         $trackables   = $this->parseContentForUrls($event, $emailId);
 
-        /**
-         * @var string
-         * @var Trackable $trackable
-         */
         foreach ($trackables as $token => $trackable) {
             $url = ($trackable instanceof Trackable)
                 ?
@@ -232,7 +171,7 @@ class BuilderSubscriber implements EventSubscriberInterface
     /**
      * Parses content for URLs and tokens.
      *
-     * @param $emailId
+     * @param int|null $emailId
      *
      * @return mixed
      */
@@ -276,27 +215,41 @@ class BuilderSubscriber implements EventSubscriberInterface
         return $convertedContent[$event->getContentHash()];
     }
 
-    private function buildUrl(
-        $route, 
-        $routeParams = [], 
-        $absolute = true, 
-        $clickthrough = [], 
-        $utmTags = [], 
-        $domain = null
-    )
+    /**
+     * Points the router at the tracking domain, or back at Mautic's own domain when $domain is empty.
+     * The router stays like this for the rest of the email, on purpose: Mautic builds the tracking
+     * pixel, the List-Unsubscribe header and the click tracking links after this listener.
+     */
+    private function useDomain(?string $domain): void
     {
-        
-        
-        if($domain){
-            $parseUrl = parse_url($domain);
-            $context = $this->router->getGenerator()->getContext();
-            $context->setHost($parseUrl['host']);
-            $context->setScheme($parseUrl['scheme']);
+        $context = $this->router->getContext();
+        $this->defaultContext ??= [
+            'host'      => $context->getHost(),
+            'scheme'    => $context->getScheme(),
+            'httpPort'  => $context->getHttpPort(),
+            'httpsPort' => $context->getHttpsPort(),
+        ];
+
+        $target = $this->defaultContext;
+        $parts  = $domain ? parse_url($domain) : false;
+        if (is_array($parts) && !empty($parts['host'])) {
+            $target['host']      = $parts['host'];
+            $target['scheme']    = $parts['scheme'] ?? $target['scheme'];
+            $target['httpPort']  = 'http' === $target['scheme'] ? ($parts['port'] ?? 80) : $target['httpPort'];
+            $target['httpsPort'] = 'https' === $target['scheme'] ? ($parts['port'] ?? 443) : $target['httpsPort'];
         }
 
-        $referenceType = ($absolute) ? UrlGeneratorInterface::ABSOLUTE_URL : UrlGeneratorInterface::ABSOLUTE_PATH;        
-        $url           = $this->router->generate($route, $routeParams, $referenceType);
-        
-        return $url.((!empty($clickthrough)) ? '?ct='.$this->encodeArrayForUrl($clickthrough) : '');
+        $context->setHost($target['host']);
+        $context->setScheme($target['scheme']);
+        $context->setHttpPort($target['httpPort']);
+        $context->setHttpsPort($target['httpsPort']);
+    }
+
+    /**
+     * @param array<string, mixed> $routeParams
+     */
+    private function buildUrl(string $route, array $routeParams = []): string
+    {
+        return $this->router->generate($route, $routeParams, UrlGeneratorInterface::ABSOLUTE_URL);
     }
 }

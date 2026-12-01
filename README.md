@@ -91,8 +91,28 @@ body parameters: email, domain
 `DEL /multidomain/ID/delete`
 
 # Permissions
-Thanks to surge.media since release 1.4 the plugin obeys the Mauic permissions system.
-New roles can be set.
+Thanks to surge.media since release 1.4 the plugin obeys the Mautic permissions system.
+
+Roles get a "Multi Domain Permissions" section (Settings > Roles). Users who are not admins
+see the "Multi Domain" menu item only with the view permission, and need the create, edit or
+delete permissions for those actions. The permission class is
+`Security/Permissions/MultidomainPermissions.php`; Mautic only finds it in that folder.
+
+# Translations
+
+English (`Translations/en_US`) and German (`Translations/de`), with the same keys in the same order.
+
+# Tests
+
+Run from the Mautic root, through DDEV. Functional tests need a separate test database
+(`.env.test.local`); `phpunit.xml.dist` forces `DB_NAME=mautic_test`.
+
+```shell
+ddev exec bin/phpunit --bootstrap vendor/autoload.php -c plugins/MauticMultiDomainBundle/phpunit.xml.dist
+```
+
+- `Tests/Unit`: tracking domain in email links and the Message-ID header, form context, permissions, model.
+- `Tests/Functional`: admin pages, menu permission, roles, audit log, form embeds, and the REST API.
 
 # Next steps
 
