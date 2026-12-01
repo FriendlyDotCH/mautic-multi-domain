@@ -47,7 +47,11 @@ jobs:
 
       - name: Zip the code
         # One folder named like the bundle, ready to unzip into Mautic's plugins/ folder.
-        run: git archive --format=zip --prefix="$BUNDLE/" -o "$BUNDLE-$VERSION.zip" HEAD
+        # Tests, the PHPUnit config and the GitHub workflows stay out of the zip.
+        run: |
+          git archive --format=zip --prefix="$BUNDLE/" -o "$BUNDLE-$VERSION.zip" HEAD -- . \
+            ':(exclude)Tests' ':(exclude)phpunit.xml.dist' ':(exclude).github'
+          unzip -l "$BUNDLE-$VERSION.zip"
 
       - name: Create release
         env:
