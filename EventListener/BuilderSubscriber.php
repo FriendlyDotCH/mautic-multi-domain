@@ -3,7 +3,6 @@
 namespace MauticPlugin\MauticMultiDomainBundle\EventListener;
 
 use Doctrine\ORM\EntityManager;
-use Mautic\CoreBundle\Helper\ClickthroughHelper;
 use Mautic\CoreBundle\Helper\CoreParametersHelper;
 use Mautic\CoreBundle\Helper\EmojiHelper;
 use Mautic\EmailBundle\EmailEvents;
@@ -22,6 +21,13 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class BuilderSubscriber implements EventSubscriberInterface
 {
+    /**
+     * Mautic's own host, scheme and ports, read from the router before the first email changes them.
+     *
+     * @var array{host: string, scheme: string, httpPort: int, httpsPort: int}|null
+     */
+    private ?array $defaultContext = null;
+
     public function __construct(
         private readonly CoreParametersHelper $coreParametersHelper,
         private readonly EmailModel $emailModel,
@@ -63,6 +69,8 @@ class BuilderSubscriber implements EventSubscriberInterface
         $senderDomain = null;
 
         if (!$email instanceof Email) {
+            $this->useDomain(null);
+
             return;
         }
 
@@ -101,25 +109,28 @@ class BuilderSubscriber implements EventSubscriberInterface
             }
         }
 
+        // Every email starts from Mautic's own domain, so a domain never carries over to the next email.
+        $this->useDomain($senderDomain);
+
         if (!$unsubscribeText) {
             $unsubscribeText = $this->translator->trans('mautic.email.unsubscribe.text', ['%link%' => '|URL|']);
         }
-        $unsubscribeText = str_replace('|URL|', $this->buildUrl('mautic_email_unsubscribe', ['idHash' => $idHash], true, [], $senderDomain), $unsubscribeText);
+        $unsubscribeText = str_replace('|URL|', $this->buildUrl('mautic_email_unsubscribe', ['idHash' => $idHash]), $unsubscribeText);
         $event->addToken('{unsubscribe_text}', EmojiHelper::toHtml($unsubscribeText));
 
-        $event->addToken('{unsubscribe_url}', $this->buildUrl('mautic_email_unsubscribe', ['idHash' => $idHash], true, [], $senderDomain));
+        $event->addToken('{unsubscribe_url}', $this->buildUrl('mautic_email_unsubscribe', ['idHash' => $idHash]));
 
         if (!$webviewText) {
             $webviewText = $this->translator->trans('mautic.email.webview.text', ['%link%' => '|URL|']);
         }
-        $webviewText = str_replace('|URL|', $this->buildUrl('mautic_email_webview', ['idHash' => $idHash], true, [], $senderDomain), $webviewText);
+        $webviewText = str_replace('|URL|', $this->buildUrl('mautic_email_webview', ['idHash' => $idHash]), $webviewText);
         $event->addToken('{webview_text}', EmojiHelper::toHtml($webviewText));
 
         // Show public email preview if the lead is not known to prevent 404
         if (empty($lead['id'])) {
-            $event->addToken('{webview_url}', $this->buildUrl('mautic_email_preview', ['objectId' => $email->getId()], true, [], $senderDomain));
+            $event->addToken('{webview_url}', $this->buildUrl('mautic_email_preview', ['objectId' => $email->getId()]));
         } else {
-            $event->addToken('{webview_url}', $this->buildUrl('mautic_email_webview', ['idHash' => $idHash], true, [], $senderDomain));
+            $event->addToken('{webview_url}', $this->buildUrl('mautic_email_webview', ['idHash' => $idHash]));
         }
 
         $signatureText = $this->coreParametersHelper->get('default_signature_text');
@@ -205,31 +216,40 @@ class BuilderSubscriber implements EventSubscriberInterface
     }
 
     /**
-     * @param array<string, mixed> $routeParams
-     * @param array<string, mixed> $clickthrough
+     * Points the router at the tracking domain, or back at Mautic's own domain when $domain is empty.
+     * The router stays like this for the rest of the email, on purpose: Mautic builds the tracking
+     * pixel, the List-Unsubscribe header and the click tracking links after this listener.
      */
-    private function buildUrl(
-        string $route,
-        array $routeParams = [],
-        bool $absolute = true,
-        array $clickthrough = [],
-        ?string $domain = null,
-    ): string {
-        if ($domain) {
-            $parseUrl = parse_url($domain);
-            $context  = $this->router->getContext();
+    private function useDomain(?string $domain): void
+    {
+        $context = $this->router->getContext();
+        $this->defaultContext ??= [
+            'host'      => $context->getHost(),
+            'scheme'    => $context->getScheme(),
+            'httpPort'  => $context->getHttpPort(),
+            'httpsPort' => $context->getHttpsPort(),
+        ];
 
-            if (!empty($parseUrl['host'])) {
-                $context->setHost($parseUrl['host']);
-            }
-            if (!empty($parseUrl['scheme'])) {
-                $context->setScheme($parseUrl['scheme']);
-            }
+        $target = $this->defaultContext;
+        $parts  = $domain ? parse_url($domain) : false;
+        if (is_array($parts) && !empty($parts['host'])) {
+            $target['host']      = $parts['host'];
+            $target['scheme']    = $parts['scheme'] ?? $target['scheme'];
+            $target['httpPort']  = 'http' === $target['scheme'] ? ($parts['port'] ?? 80) : $target['httpPort'];
+            $target['httpsPort'] = 'https' === $target['scheme'] ? ($parts['port'] ?? 443) : $target['httpsPort'];
         }
 
-        $referenceType = ($absolute) ? UrlGeneratorInterface::ABSOLUTE_URL : UrlGeneratorInterface::ABSOLUTE_PATH;
-        $url           = $this->router->generate($route, $routeParams, $referenceType);
+        $context->setHost($target['host']);
+        $context->setScheme($target['scheme']);
+        $context->setHttpPort($target['httpPort']);
+        $context->setHttpsPort($target['httpsPort']);
+    }
 
-        return $url.(([] !== $clickthrough) ? '?ct='.ClickthroughHelper::encodeArrayForUrl($clickthrough) : '');
+    /**
+     * @param array<string, mixed> $routeParams
+     */
+    private function buildUrl(string $route, array $routeParams = []): string
+    {
+        return $this->router->generate($route, $routeParams, UrlGeneratorInterface::ABSOLUTE_URL);
     }
 }

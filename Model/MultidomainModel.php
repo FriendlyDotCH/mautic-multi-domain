@@ -14,6 +14,7 @@ use Mautic\PageBundle\Model\TrackableModel;
 use MauticPlugin\MauticMultiDomainBundle\Entity\Multidomain;
 use MauticPlugin\MauticMultiDomainBundle\Event\MultidomainEvent;
 use MauticPlugin\MauticMultiDomainBundle\Form\Type\MultidomainType;
+use MauticPlugin\MauticMultiDomainBundle\MultiDomainEvents;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
@@ -51,21 +52,6 @@ class MultidomainModel extends FormModel
         );
     }
 
-    /*public function __construct(
-     * \Mautic\FormBundle\Model\FormModel $formModel,
-     * TrackableModel $trackableModel,
-     * EventDispatcherInterface $dispatcher,
-     * FieldModel $leadFieldModel,
-     * ContactTracker $contactTracker,
-     * EntityManager $entityManager
-     * ) {
-     * $this->formModel      = $formModel;
-     * $this->trackableModel = $trackableModel;
-     * // $this->templating     = $templating;
-     * $this->dispatcher     = $dispatcher;
-     * $this->leadFieldModel = $leadFieldModel;
-     * $this->contactTracker = $contactTracker;
-     * }*/
     public function getActionRouteBase(): string
     {
         return 'multidomain';
@@ -162,16 +148,16 @@ class MultidomainModel extends FormModel
 
         switch ($action) {
             case 'pre_save':
-                $name = 'mautic.multidomain_pre_save';
+                $name = MultiDomainEvents::PRE_SAVE;
                 break;
             case 'post_save':
-                $name = 'mautic.multidomain_post_save';
+                $name = MultiDomainEvents::POST_SAVE;
                 break;
             case 'pre_delete':
-                $name = 'mautic.multidomain_pre_delete';
+                $name = MultiDomainEvents::PRE_DELETE;
                 break;
             case 'post_delete':
-                $name = 'mautic.multidomain_post_delete';
+                $name = MultiDomainEvents::POST_DELETE;
                 break;
             default:
                 return null;

@@ -118,6 +118,7 @@ class Multidomain extends FormEntity
 
     public function setEmail(string $email): self
     {
+        $this->isChanged('email', $email);
         $this->email = $email;
 
         return $this;
@@ -130,6 +131,7 @@ class Multidomain extends FormEntity
 
     public function setDomain(string $text): self
     {
+        $this->isChanged('domain', $text);
         $this->domain = $text;
 
         return $this;
@@ -148,7 +150,7 @@ class Multidomain extends FormEntity
      */
     public function setName(string $email): self
     {
-        $this->email = $email;
+        $this->setEmail($email);
 
         return $this;
     }

@@ -12,7 +12,9 @@ return function (ContainerConfigurator $configurator): void {
         ->autoconfigure()
         ->public();
 
-    $excludes = [];
+    $excludes = [
+        'MultiDomainEvents.php',
+    ];
 
     $services->load(
         'MauticPlugin\\MauticMultiDomainBundle\\',

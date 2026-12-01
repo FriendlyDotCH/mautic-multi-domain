@@ -98,6 +98,10 @@ see the "Multi Domain" menu item only with the view permission, and need the cre
 delete permissions for those actions. The permission class is
 `Security/Permissions/MultidomainPermissions.php`; Mautic only finds it in that folder.
 
+# Translations
+
+English (`Translations/en_US`) and German (`Translations/de`), with the same keys in the same order.
+
 # Tests
 
 Run from the Mautic root, through DDEV. Functional tests need a separate test database
@@ -108,7 +112,7 @@ ddev exec bin/phpunit --bootstrap vendor/autoload.php -c plugins/MauticMultiDoma
 ```
 
 - `Tests/Unit`: tracking domain in email links and the Message-ID header, form context, permissions, model.
-- `Tests/Functional`: admin pages, menu permission, roles, and the REST API.
+- `Tests/Functional`: admin pages, menu permission, roles, audit log, form embeds, and the REST API.
 
 # Next steps
 

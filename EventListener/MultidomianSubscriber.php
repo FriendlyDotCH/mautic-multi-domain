@@ -4,7 +4,6 @@ namespace MauticPlugin\MauticMultiDomainBundle\EventListener;
 
 use Mautic\AssetBundle\Helper\TokenHelper as AssetTokenHelper;
 use Mautic\CoreBundle\Event as MauticEvents;
-use Mautic\CoreBundle\Helper\InputHelper;
 use Mautic\CoreBundle\Helper\IpLookupHelper;
 use Mautic\CoreBundle\Model\AuditLogModel;
 use Mautic\LeadBundle\Entity\Lead;
@@ -13,59 +12,28 @@ use Mautic\PageBundle\Helper\TokenHelper as PageTokenHelper;
 use Mautic\PageBundle\Model\TrackableModel;
 use MauticPlugin\MauticMultiDomainBundle\Event\MultidomainEvent;
 use MauticPlugin\MauticMultiDomainBundle\Model\MultidomainModel;
+use MauticPlugin\MauticMultiDomainBundle\MultiDomainEvents;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
-use Symfony\Component\HttpFoundation\RedirectResponse;
-use Symfony\Component\HttpFoundation\RequestStack;
-use Symfony\Component\HttpKernel\Event\RequestEvent;
-use Symfony\Component\HttpKernel\KernelEvents;
-use Symfony\Component\Routing\RouterInterface;
 
 class MultidomianSubscriber implements EventSubscriberInterface
 {
     public function __construct(
-        private readonly RouterInterface $router,
         private readonly IpLookupHelper $ipHelper,
         private readonly AuditLogModel $auditLogModel,
         private readonly TrackableModel $trackableModel,
         private readonly PageTokenHelper $pageTokenHelper,
         private readonly AssetTokenHelper $assetTokenHelper,
         private readonly MultidomainModel $multidomainModel,
-        private readonly RequestStack $requestStack,
     ) {
     }
 
     public static function getSubscribedEvents(): array
     {
         return [
-            KernelEvents::REQUEST                   => ['onKernelRequest', 0],
-            'mautic.multidomain_post_save'          => ['onMultidomainPostSave', 0],
-            'mautic.multidomain_delete'             => ['onMultidomainDelete', 0],
-            'mautic.multidomain_replacement'        => ['onTokenReplacement', 0],
+            MultiDomainEvents::POST_SAVE     => ['onMultidomainPostSave', 0],
+            MultiDomainEvents::POST_DELETE   => ['onMultidomainDelete', 0],
+            'mautic.multidomain_replacement' => ['onTokenReplacement', 0],
         ];
-    }
-
-    /*
-     * Check and hijack the form's generate link if the ID has mf- in it
-     */
-    public function onKernelRequest(RequestEvent $event): void
-    {
-        if ($event->isMainRequest()) {
-            // get the current event request
-            $request    = $event->getRequest();
-            $requestUri = $request->getRequestUri();
-
-            $formGenerateUrl = $this->router->generate('mautic_form_generateform');
-
-            if (str_contains($requestUri, $formGenerateUrl)) {
-                $id = InputHelper::_($this->requestStack->getCurrentRequest()->get('id'));
-                if (str_starts_with($id, 'mf-')) {
-                    $mfId                   = str_replace('mf-', '', $id);
-                    $multidomainGenerateUrl = $this->router->generate('mautic_multidomain_action', ['id' => $mfId]);
-
-                    $event->setResponse(new RedirectResponse($multidomainGenerateUrl));
-                }
-            }
-        }
     }
 
     /**

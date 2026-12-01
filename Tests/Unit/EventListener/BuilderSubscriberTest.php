@@ -25,6 +25,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 final class BuilderSubscriberTest extends TestCase
 {
+    private RequestContext $context;
+
     /**
      * @var array<string, Multidomain> sender email => entry
      */
@@ -46,16 +48,16 @@ final class BuilderSubscriberTest extends TestCase
 
     protected function setUp(): void
     {
-        $context = new RequestContext('', 'GET', 'mautic.example.com', 'https');
+        $this->context = new RequestContext('', 'GET', 'mautic.example.com', 'https');
 
         $routes = new RouteCollection();
         $routes->add('mautic_email_unsubscribe', new Route('/email/unsubscribe/{idHash}'));
         $routes->add('mautic_email_webview', new Route('/email/view/{idHash}'));
         $routes->add('mautic_email_preview', new Route('/email/preview/{objectId}'));
-        $generator = new UrlGenerator($routes, $context);
+        $generator = new UrlGenerator($routes, $this->context);
 
         $router = $this->createStub(RouterInterface::class);
-        $router->method('getContext')->willReturn($context);
+        $router->method('getContext')->willReturn($this->context);
         $router->method('generate')->willReturnCallback(
             static fn (string $name, array $parameters, int $type): string => $generator->generate($name, $parameters, $type)
         );
@@ -100,6 +102,63 @@ final class BuilderSubscriberTest extends TestCase
         $this->assertStringContainsString('https://trk.example.net/email/unsubscribe/abc123', (string) $tokens['{unsubscribe_text}']);
         $this->assertStringContainsString('https://trk.example.net/email/view/abc123', (string) $tokens['{webview_text}']);
         $this->assertMatchesRegularExpression('/^[0-9a-f]{32}@trk\.example\.net$/', $event->getTextHeaders()['Message-ID']);
+    }
+
+    public function testDomainDoesNotCarryOverToTheNextEmail(): void
+    {
+        $this->addEntry('news@example.com', 'http://trk.example.net:8080');
+        $this->subscriber->onEmailGenerate($this->sendEvent($this->email('news@example.com')));
+
+        $event = $this->sendEvent($this->email('other@example.com'));
+        $this->subscriber->onEmailGenerate($event);
+
+        $this->assertSame('https://mautic.example.com/email/unsubscribe/abc123', $event->getTokens(false)['{unsubscribe_url}']);
+        $this->assertSame('mautic.example.com', $this->context->getHost());
+        $this->assertSame('https', $this->context->getScheme());
+        $this->assertSame(80, $this->context->getHttpPort());
+    }
+
+    public function testSwitchesBetweenTwoTrackingDomains(): void
+    {
+        $this->addEntry('news@example.com', 'https://trk.example.net');
+        $this->addEntry('sales@example.com', 'https://links.example.org');
+
+        $first = $this->sendEvent($this->email('news@example.com'));
+        $this->subscriber->onEmailGenerate($first);
+        $second = $this->sendEvent($this->email('sales@example.com'));
+        $this->subscriber->onEmailGenerate($second);
+
+        $this->assertSame('https://trk.example.net/email/unsubscribe/abc123', $first->getTokens(false)['{unsubscribe_url}']);
+        $this->assertSame('https://links.example.org/email/unsubscribe/abc123', $second->getTokens(false)['{unsubscribe_url}']);
+    }
+
+    public function testRouterKeepsTheTrackingDomainForTheRestOfTheEmail(): void
+    {
+        $this->addEntry('news@example.com', 'https://trk.example.net');
+
+        $this->subscriber->onEmailGenerate($this->sendEvent($this->email('news@example.com')));
+
+        $this->assertSame('trk.example.net', $this->context->getHost(), 'the tracking pixel and the List-Unsubscribe header are built after this listener');
+    }
+
+    public function testUsesPortOfTheTrackingDomain(): void
+    {
+        $this->addEntry('news@example.com', 'https://trk.example.net:8443');
+        $event = $this->sendEvent($this->email('news@example.com'));
+
+        $this->subscriber->onEmailGenerate($event);
+
+        $this->assertSame('https://trk.example.net:8443/email/unsubscribe/abc123', $event->getTokens(false)['{unsubscribe_url}']);
+    }
+
+    public function testEventWithoutEmailEntityResetsTheDomain(): void
+    {
+        $this->addEntry('news@example.com', 'https://trk.example.net');
+        $this->subscriber->onEmailGenerate($this->sendEvent($this->email('news@example.com')));
+
+        $this->subscriber->onEmailGenerate(new EmailSendEvent(null, ['idHash' => 'abc123', 'lead' => ['id' => 1]]));
+
+        $this->assertSame('mautic.example.com', $this->context->getHost());
     }
 
     public function testUsesSchemeOfTheTrackingDomain(): void
